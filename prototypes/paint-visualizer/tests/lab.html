@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model lab</title>
+</head>
+<body>
+<p>Model lab: loads and times candidate models from the console. See <code>bench()</code>.</p>
+<script type="module">
+// Candidate wall segmenters, all run in the browser through Transformers.js.
+const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+window.T = T;
+
+const MODELS = {
+    slimsam: { cls: 'SamModel', id: 'Xenova/slimsam-77-uniform' },
+    edgetam: { cls: 'EdgeTamModel', id: 'onnx-community/EdgeTAM-ONNX' },
+    sam21t: { cls: 'Sam2Model', id: 'onnx-community/sam2.1-hiera-tiny-ONNX' },
+    sam3: { cls: 'Sam3TrackerModel', id: 'onnx-community/sam3-tracker-ONNX' },
+};
+
+// Load a model, analyse one image, decode one click; report timings and
+// the size of each of the three proposed masks.
+window.bench = async function (key, { dtype = 'q8', device = 'wasm', image = '../../test-images/house-in-accra-2.jpg', point = [0.64, 0.54] } = {}) {
+    const spec = MODELS[key];
+    const t0 = performance.now();
+    const model = await T[spec.cls].from_pretrained(spec.id, { dtype, device });
+    const processor = await T.AutoProcessor.from_pretrained(spec.id);
+    const t1 = performance.now();
+    const img = await T.RawImage.fromURL(image);
+    const inputs = await processor(img);
+    const emb = await model.get_image_embeddings(inputs);
+    const t2 = performance.now();
+    const [rh, rw] = inputs.reshaped_input_sizes[0];
+    const decode = async () => {
+        const input_points = new T.Tensor('float32', [point[0] * rw, point[1] * rh], [1, 1, 1, 2]);
+        const input_labels = new T.Tensor('int64', [1n], [1, 1, 1]);
+        const out = await model({ ...emb, input_points, input_labels });
+        const masks = await processor.post_process_masks(out.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes);
+        return { out, masks };
+    };
+    await decode();                               // warm-up
+    const t3 = performance.now();
+    const { out, masks } = await decode();
+    const t4 = performance.now();
+    const m = masks[0].data, n = img.width * img.height;
+    const cover = [0, 1, 2].map(k => { let c = 0; for (let i = k * n; i < (k + 1) * n; i++) c += m[i]; return +(c / n * 100).toFixed(1); });
+    return {
+        key, dtype, device, threads: T.env.backends.onnx.wasm.numThreads, isolated: self.crossOriginIsolated,
+        loadS: +((t1 - t0) / 1000).toFixed(1), encodeS: +((t2 - t1) / 1000).toFixed(2), decodeMs: Math.round(t4 - t3),
+        maskDims: masks[0].dims, scores: Array.from(out.iou_scores.data).map(s => +s.toFixed(2)), coverPct: cover,
+    };
+};
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
