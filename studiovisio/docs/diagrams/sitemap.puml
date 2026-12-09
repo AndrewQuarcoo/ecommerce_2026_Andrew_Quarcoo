@@ -1,0 +1,184 @@
+@startuml sitemap
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Site map — pages and navigation (views/)
+left to right direction
+skinparam linetype ortho
+skinparam nodesep 12
+skinparam ranksep 45
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+
+rectangle "index.php\nHome" as home #E4E2DC
+
+package "Public (guest)" {
+  rectangle "colours.php\nColour card" as colours
+  rectangle "colour.php?code=\nColour detail" as colour
+  rectangle "shop.php\nShop (cat, q, filters)" as shop
+  rectangle "product.php?id=\nProduct" as product
+  rectangle "visualiser.php\nTry on your wall" as vis
+  rectangle "calculator.php\nPaint calculator" as calc
+  rectangle "studio.php\nDesign Studio (#match form)" as studio
+  rectangle "policies.php\nDelivery / returns / privacy" as pol
+  rectangle "cart.php\nCart" as cart
+  rectangle "login.php\nSign in" as login
+  rectangle "register.php\nCreate account" as reg
+}
+package "Customer (require_login)" {
+  rectangle "checkout.php\nCheckout + Paystack" as checkout
+  rectangle "account/orders.php\nMy orders" as orders
+  rectangle "account/order.php?id=\nReceipt & progress" as order
+  rectangle "account/requests.php\nColour matches" as reqs
+  rectangle "account/profile.php\nMy details" as profile
+}
+package "Staff (require_admin)" {
+  rectangle "admin/index.php\nDashboard" as adash
+  rectangle "admin/orders.php\nOrders" as aorders
+  rectangle "admin/order.php?id=\nOrder / mixing sheet" as aorder
+  rectangle "admin/requests.php\nColour matches" as areqs
+  rectangle "admin/customers.php\nCustomers" as acust
+  rectangle "admin/colours.php\nColours & collections" as acol
+  rectangle "admin/products.php\nProducts" as aprod
+  rectangle "admin/product_edit.php\nAdd / edit product" as aedit
+  rectangle "admin/categories.php\nCategories" as acat
+  rectangle "admin/pricing.php\nPricing & settings" as aprice
+  rectangle "admin/security.php\nSecurity log" as asec
+}
+rectangle "wa.me (WhatsApp)" as wa #EEF1F4
+
+home --> shop
+home --> colours
+home --> vis
+home --> studio
+home --> calc
+colours --> colour
+colour --> product
+colour --> vis : "Try on a wall"
+shop --> product
+shop --> colours
+product --> calc
+product --> cart : add to cart
+colour --> cart : add tester / paint
+vis --> cart : add plan
+calc --> cart : add plan
+cart --> checkout
+checkout --> login : not signed in
+login --> reg
+reg --> login
+checkout --> order : paid
+orders --> order
+order --> wa
+studio --> reqs : request sent
+home --> login
+home --> cart
+home --> orders
+home --> profile
+home --> pol
+home --> adash : staff menu
+adash --> aorders
+aorders --> aorder
+adash --> areqs
+adash --> acust
+adash --> acol
+adash --> aprod
+aprod --> aedit
+adash --> acat
+adash --> aprice
+adash --> asec
+
+@enduml

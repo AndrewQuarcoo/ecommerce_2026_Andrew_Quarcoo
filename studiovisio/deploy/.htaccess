@@ -1,0 +1,2 @@
+# Deployment code (Cloudflare Worker): never served by Apache.
+Require all denied

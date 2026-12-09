@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ground-truth builder</title>
+<script src="gt-spec.js"></script>
+</head>
+<body>
+<p>Builds reference wall masks with SAM 3 from <code>gt-spec.js</code>. Run <code>makeGT()</code> from the console.</p>
+<script type="module">
+// Reference masks are built at the visualiser's working size (photo
+// scaled to at most 1100 px wide), so evaluation compares like for like.
+const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+const { components } = await import('../../js/engine.js');
+const ID = 'onnx-community/sam3-tracker-ONNX';
+let model, processor;
+
+// Rasterise polygons (fractions of the image) into a 0/1 map.
+function polyMask(polys, W, H) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    for (const poly of polys) {
+        g.beginPath();
+        poly.forEach(([x, y], i) => (i ? g.lineTo(x * W, y * H) : g.moveTo(x * W, y * H)));
+        g.closePath(); g.fill();
+    }
+    const d = g.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+    for (let i = 0; i < m.length; i++) m[i] = d[i * 4] > 127 ? 1 : 0;
+    return m;
+}
+
+// SAM 3 outlines come back with specks and pinholes on textured walls.
+// Keep pieces at least 2% of the biggest; fill holes fully enclosed by
+// the wall that are under 2% of the photo (nail holes, stains, prints).
+function tidy(m, W, H) {
+    const { comp, sizes } = components(m, W, H);
+    const big = Math.max(...sizes);
+    for (let i = 0; i < m.length; i++) if (m[i] && sizes[comp[i]] < big * 0.02) m[i] = 0;
+    const inv = new Uint8Array(m.length);
+    for (let i = 0; i < m.length; i++) inv[i] = m[i] ? 0 : 1;
+    const holes = components(inv, W, H), touches = new Set();
+    for (let x = 0; x < W; x++) { touches.add(holes.comp[x]); touches.add(holes.comp[(H - 1) * W + x]); }
+    for (let y = 0; y < H; y++) { touches.add(holes.comp[y * W]); touches.add(holes.comp[y * W + W - 1]); }
+    for (let i = 0; i < m.length; i++) {
+        const h = holes.comp[i];
+        if (h && !touches.has(h) && holes.sizes[h] < m.length * 0.02) m[i] = 1;
+    }
+    return m;
+}
+
+export async function loadScaled(file) {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = '../../../test-images/' + file; });
+    const s = Math.min(1, 1100 / img.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+}
+
+window.makeGT = async function (only = null) {
+    model ??= await T.Sam3TrackerModel.from_pretrained(ID, { dtype: { vision_encoder: 'q4f16', prompt_encoder_mask_decoder: 'fp16' }, device: 'webgpu' });
+    processor ??= await T.AutoProcessor.from_pretrained(ID);
+    const files = Object.keys(GT_SPEC);
+    const report = [];
+    for (let f = 0; f < files.length; f++) {
+        if (only !== null && !only.includes(f + 1)) continue;
+        const file = files[f], spec = GT_SPEC[file];
+        const canvas = await loadScaled(file);
+        const W = canvas.width, H = canvas.height, n = W * H;
+        const image = await T.RawImage.fromURL(canvas.toDataURL('image/png'));
+        const inputs = await processor(image);
+        const emb = await model.get_image_embeddings(inputs);
+        const [rh, rw] = inputs.reshaped_input_sizes[0];
+        const gt = new Uint8Array(n);
+        const row = { n: f + 1, file, walls: [] };
+        for (let w = 0; w < spec.walls.length; w++) {
+            const ws = spec.walls[w];
+            let wm, score = null;
+            if (ws.poly) {
+                wm = polyMask(ws.poly, W, H);
+                if (ws.cut) { const cut = polyMask(ws.cut, W, H); for (let i = 0; i < n; i++) if (cut[i]) wm[i] = 0; }
+            } else {
+                const pts = [...ws.pos.map(p => [...p, 1]), ...ws.neg.map(p => [...p, 0])];
+                const input_points = new T.Tensor('float32', pts.flatMap(([x, y]) => [x * rw, y * rh]), [1, 1, pts.length, 2]);
+                const input_labels = new T.Tensor('int64', pts.map(p => BigInt(p[2])), [1, 1, pts.length]);
+                const out = await model({ ...emb, input_points, input_labels });
+                const masks = await processor.post_process_masks(out.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes);
+                const scores = Array.from(out.iou_scores.data);
+                const k = scores.indexOf(Math.max(...scores));
+                score = +scores[k].toFixed(3);
+                wm = tidy(masks[0].data.slice(k * n, (k + 1) * n), W, H);
+                if (ws.cut) { const cut = polyMask(ws.cut, W, H); for (let i = 0; i < n; i++) if (cut[i]) wm[i] = 0; }
+            }
+            let c = 0;
+            for (let i = 0; i < n; i++) if (wm[i] && !gt[i]) { gt[i] = w + 1; c++; }
+            row.walls.push({ source: ws.poly ? 'drawn' : 'sam3', score, pct: +(c / n * 100).toFixed(1) });
+        }
+        for (const [x0, y0, x1, y1] of spec.ignore) {
+            for (let y = Math.floor(y0 * H); y < Math.ceil(y1 * H); y++) for (let x = Math.floor(x0 * W); x < Math.ceil(x1 * W); x++) gt[y * W + x] = 255;
+        }
+        await save(gt, W, H, canvas, file, f + 1, spec);
+        report.push(row);
+    }
+    return report;
+};
+
+async function save(gt, W, H, photo, file, num, spec) {
+    // Mask: grey value = wall number (1, 2...), 255 = ignore, 0 = not wall.
+    const mc = document.createElement('canvas');
+    mc.width = W; mc.height = H;
+    const md = mc.getContext('2d').createImageData(W, H);
+    for (let i = 0; i < gt.length; i++) { md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = gt[i]; md.data[i * 4 + 3] = 255; }
+    mc.getContext('2d').putImageData(md, 0, 0);
+    const base = file.replace(/\.jpg$/, '');
+    await fetch(`/save?dir=gt&name=${base}.png`, { method: 'POST', body: mc.toDataURL('image/png') });
+
+    // Review image: photo with walls tinted, ignore zones hatched,
+    // the spec's points drawn (white = wall, red = not wall).
+    const rc = document.createElement('canvas');
+    rc.width = W; rc.height = H;
+    const g = rc.getContext('2d');
+    g.drawImage(photo, 0, 0);
+    const pd = g.getImageData(0, 0, W, H);
+    const tint = [null, [255, 60, 160], [60, 200, 255]];
+    for (let i = 0; i < gt.length; i++) {
+        const v = gt[i], o = i * 4;
+        if (v === 255) { if (((i % W) + Math.floor(i / W)) % 8 < 3) { pd.data[o] = 255; pd.data[o + 1] = 230; pd.data[o + 2] = 0; } }
+        else if (v) { for (let c = 0; c < 3; c++) pd.data[o + c] = pd.data[o + c] * 0.4 + tint[v][c] * 0.6; }
+        else { for (let c = 0; c < 3; c++) pd.data[o + c] *= 0.55; }
+    }
+    g.putImageData(pd, 0, 0);
+    spec.walls.forEach(w => {
+        for (const [lab, list] of [[1, w.pos || []], [0, w.neg || []]]) for (const [x, y] of list) {
+            g.lineWidth = 3; g.strokeStyle = lab ? '#fff' : '#ff3030';
+            g.beginPath(); g.arc(x * W, y * H, 7, 0, 7); g.stroke();
+        }
+    });
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, 26); g.fillStyle = '#fff'; g.font = '600 15px sans-serif';
+    g.fillText(`${num}. ${file}  (pink = wall 1, blue = wall 2, yellow hatch = ignored)`, 8, 18);
+    await fetch(`/save?dir=eval&name=gt-review-${String(num).padStart(2, '0')}.jpg`, { method: 'POST', body: rc.toDataURL('image/jpeg', 0.85) });
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

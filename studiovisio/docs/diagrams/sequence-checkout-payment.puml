@@ -1,0 +1,181 @@
+@startuml sequence-checkout-payment
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Checkout and payment (sequence)
+autonumber "<b>0."
+skinparam maxMessageSize 210
+actor Customer as U
+participant "checkout.js\n(browser)" as JS
+participant "Paystack popup\n(js.paystack.co +\ncheckout.paystack.com)" as POP
+participant "checkout_start.php" as CS
+participant "payment_callback.php" as CB
+participant "OrderController" as OC
+participant "Order (model)" as OM
+database "MySQL" as DB
+participant "Paystack API\napi.paystack.co" as API
+
+U -> JS : press Pay
+JS -> CS : POST form (csrf_token, fulfilment,\nphone, address, city, notes)
+activate CS
+CS -> CS : POST? signed in? verify_csrf()\nthrottle('checkout', 20/h)\npaystack_configured()
+CS -> OC : settleRecent(customerId)
+note right of OC : re-checks up to 5 pending\norders of the last 2 days\n(late MoMo approvals)
+OC --> CS : [] (none paid)
+CS -> OC : startCheckout(customerId, d)
+OC -> OC : validate phone / address,\nquote(): CartController::summary()\n+ delivery_fee_for()
+OC -> OM : createPending(customerId, o, lines)
+OM -> DB : BEGIN; INSERT sv_orders (status 'pending',\nreference SV-yymmdd-XXXX, cart_hash);\nINSERT sv_order_items (snapshot); COMMIT
+OM --> OC : order row
+OC --> CS : {success, order}
+CS --> JS : JSON {ok, reference, amount (pesewas),\nemail, currency GHS, callback URL}
+deactivate CS
+JS -> POP : PaystackPop.setup({key, ref, amount,\nchannels: mobile_money, card}).openIframe()
+U -> POP : approve Mobile Money / enter card
+POP --> JS : callback / onSuccess
+JS -> CB : GET payment_callback.php?reference=…
+activate CB
+CB -> CB : require_login(); reference matches\n[A-Za-z0-9._-]{6,60}; throttle('pay_check')
+CB -> OC : getByReferenceForCustomer(ref, customerId)
+OC -> OM : getByReferenceForCustomer()\n(owner in the WHERE clause)
+CB -> OC : settle(order)
+activate OC
+alt order not 'pending'
+  OC --> CB : paid (already settled, e.g. by webhook)
+else pending
+  OC -> API : GET /transaction/verify/{reference}\nAuthorization: Bearer <secret>
+  API --> OC : data.status, amount, currency, channel
+  alt status != success
+    OC --> CB : unpaid ("still processing" / "not completed")
+  else currency != GHS or amount < total × 100
+    OC -> DB : audit('payment_mismatch') (under-payment)
+    OC --> CB : error
+  else verified
+    OC -> OM : markPaid(orderId, amount, channel)
+    activate OM
+    OM -> DB : BEGIN; SELECT * FROM sv_orders\nWHERE order_id = ? FOR UPDATE
+    alt status already not 'pending'
+      OM -> DB : COMMIT (nothing to do)
+    else still pending
+      OM -> DB : UPDATE sv_orders SET status='paid',\npaid_at=NOW(), invoice_no='SV-yymm-0000n'
+      OM -> DB : INSERT sv_payments (reference UNIQUE)
+      OM -> DB : sha1(cart rows) == order.cart_hash ?\nDELETE FROM sv_cart WHERE owner_key='c:<id>'
+      OM -> DB : COMMIT
+    end
+    note right of OM
+      Duplicate key (23000) from a racing
+      webhook → rollback, re-read status:
+      counts as already paid.
+    end note
+    OM --> OC : true
+    deactivate OM
+    OC -> DB : audit('payment_confirmed')
+    OC --> CB : paid
+  end
+end
+deactivate OC
+CB --> U : flash + redirect to views/account/order.php?id=…
+deactivate CB
+
+== Popup closed before the callback (e.g. MoMo approved late) ==
+U -> JS : onClose / onCancel → "press Pay again"
+note over U, API
+  Three re-check routes reach the same OrderController::settle():
+  (1) reopening views/checkout.php or pressing Pay → settleRecent();
+  (2) "Check payment" on the order → POST actions/order_check.php;
+  (3) Paystack's signed webhook → actions/paystack_webhook.php (see webhook diagram).
+end note
+
+@enduml

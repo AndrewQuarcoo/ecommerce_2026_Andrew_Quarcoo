@@ -1,0 +1,122 @@
+@startuml erd-catalogue
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  FontStyle bold
+  AttributeFontSize 10
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontColor #333333
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+hide circle
+hide methods
+hide stereotypes
+
+title ERD (1/3) — colour card, catalogue and tin pricing
+
+entity "sv_collections" as sv_collections {
+  * collection_id : INT <<PK>>
+  --
+  * name : VARCHAR(60) <<UQ>>
+  description : VARCHAR(255)
+  * sort_order : INT
+}
+entity "sv_colours" as sv_colours {
+  * colour_id : INT <<PK>>
+  --
+  * code : VARCHAR(12) <<UQ>>  (SV-402)
+  * name : VARCHAR(60)
+  * hex : CHAR(7)
+  * collection_id : INT <<FK>>
+  description : VARCHAR(255)
+  * is_active : TINYINT
+  * created_at : TIMESTAMP
+}
+entity "sv_categories" as sv_categories {
+  * cat_id : INT <<PK>>
+  --
+  * name : VARCHAR(60) <<UQ>>
+  description : VARCHAR(255)
+  * sort_order : INT
+}
+entity "sv_products" as sv_products {
+  * product_id : INT <<PK>>
+  --
+  * cat_id : INT <<FK>>
+  * name : VARCHAR(100)
+  * kind : ENUM(paint, tester, item)
+  * tintable : TINYINT
+  surface : ENUM(interior, exterior, both)
+  coverage : DECIMAL(4,1)  (m²/L/coat)
+  price : DECIMAL(10,2)  (testers, items)
+  description : VARCHAR(1000)
+  image : VARCHAR(100)
+  * is_active : TINYINT
+  * created_at : TIMESTAMP
+}
+entity "sv_product_sizes" as sv_product_sizes {
+  * product_id : INT <<PK, FK>>
+  * size_id : INT <<PK, FK>>
+  --
+  * price : DECIMAL(10,2)  (one tin, base finish)
+}
+entity "sv_tin_sizes" as sv_tin_sizes {
+  * size_id : INT <<PK>>
+  --
+  * litres : DECIMAL(5,2) <<UQ>>
+  * label : VARCHAR(20)  ("4 L")
+}
+entity "sv_finishes" as sv_finishes {
+  * finish_id : INT <<PK>>
+  --
+  * name : VARCHAR(30) <<UQ>>  (Matt, Silk, Gloss)
+  * multiplier : DECIMAL(4,2)
+  description : VARCHAR(255)
+}
+
+sv_collections ||--o{ sv_colours : "groups\n(RESTRICT)"
+sv_categories ||--o{ sv_products : "classifies\n(RESTRICT)"
+sv_products ||--o{ sv_product_sizes : "priced per tin\n(CASCADE)"
+sv_tin_sizes ||--o{ sv_product_sizes : "size of"
+note bottom of sv_finishes
+  Not joined by FK to products:
+  paint tin price = sv_product_sizes.price
+  × sv_finishes.multiplier (Cart::lines)
+end note
+
+legend right
+  <b>Notation</b> (crow's foot)
+  ""||"" exactly one   ""|o"" zero or one
+  ""|{"" one or more   ""o{"" zero or more
+  solid line = FOREIGN KEY constraint
+  dashed line = logical link, no constraint
+  ● = NOT NULL (mandatory)
+  All tables InnoDB, utf8mb4; prefix sv_
+endlegend
+@enduml

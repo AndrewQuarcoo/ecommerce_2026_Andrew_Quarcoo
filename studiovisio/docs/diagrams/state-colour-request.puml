@@ -1,0 +1,122 @@
+@startuml state-colour-request
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Colour-match request (sv_colour_requests.status) — state machine
+hide empty description
+state "new\n(New)" as new
+state "mixing\n(Being matched)" as mixing
+state "ready\n(Ready to order)" as ready
+state "closed\n(Closed)" as closed
+
+[*] --> new : customer: POST colour_request.php\n(description ≥ 10 chars, optional #hex,\noptional photo re-encoded with GD;\nthrottle 10 / day)
+new --> mixing : staff
+mixing --> ready : staff
+ready --> closed : staff
+new --> closed : staff
+mixing --> closed : staff
+closed --> [*]
+note right of mixing
+  Staff change status + staff_note on
+  views/admin/requests.php →
+  actions/admin/request_update.php.
+  RequestController::update() only checks
+  the status is one of the four values:
+  any status can be set from any other
+  (transitions shown are the intended flow).
+  Open count (admin badge) = new + mixing.
+end note
+
+@enduml

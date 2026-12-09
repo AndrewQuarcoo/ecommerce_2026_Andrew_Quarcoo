@@ -1,0 +1,163 @@
+@startuml sequence-visualiser
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Paint visualiser — the photo stays in the browser (sequence)
+autonumber "<b>0."
+skinparam maxMessageSize 200
+actor Customer as U
+box "Browser (views/visualiser.php, CSP_VISUALISER, cross-origin isolated)" #F6F5F1
+participant "page.js" as PG
+participant "engine.js" as EN
+participant "models.js\n(Models)" as MD
+participant "model-worker.js\n(Web Worker)" as WK
+participant "pricing.js" as PR
+end box
+participant "jsDelivr\nTransformers.js 4.3.2" as CDN
+participant "Hugging Face\nmodel files" as HF
+box "Server (PHP)" #F6F5F1
+participant "cart_add_plan.php" as CAP
+participant "CartController" as CC
+participant "core/pricing.php" as PP
+database "MySQL" as DB
+end box
+
+U -> PG : choose a photo (or a sample)
+PG -> PG : draw on <canvas> (≤ 1100 px wide),\ngetImageData() — no upload
+PG -> EN : prepareScene(rgba, W, H)
+PG -> MD : chooseSegmenter('auto')\n(WebGPU → SlimSAM, else EdgeTAM)
+PG -> MD : load({segmenter, semantic: true})
+MD -> WK : postMessage {type: 'load'}
+WK -> CDN : import(@huggingface/transformers@4.3.2)
+WK -> HF : from_pretrained(segmenter)\n+ SegFormer-b0 ADE20K parser
+WK --> PG : progress events, then {device, webgpu, threads}
+PG -> MD : encode(imageData)
+MD -> WK : postMessage {type: 'encode', pixels}
+WK -> WK : get_image_embeddings()\n+ parser logits (scene parse)
+WK --> MD : {parse: logits}
+MD --> PG : result
+PG -> EN : prepareSemantic(logits …)
+alt Customer clicks a wall (AI select)
+  U -> PG : click / extra +/- clicks
+  PG -> MD : applyClicks(scene, models, wallId, points)
+  MD -> WK : {type: 'decode', points}
+  WK --> MD : 3 candidate masks + IoU scores
+  MD -> EN : selectWall(): pickMask, filterPixels,\nkeepConnected, growWall
+else "Find my walls"
+  PG -> EN : wallSeeds(scene) → applyClicks per seed
+else Fill / Brush / Eraser (no AI)
+  PG -> EN : floodFill() / brush()
+end
+PG -> EN : computeMattes(), computeShading(),\nrenderPaint() — recolour keeps light & shadow
+U -> PG : set colour, paint, finish, wall size,\ndoors, windows, coats
+PG -> PR : tinPlan(paint, finish, litres)\n(engine.tinsFor) → price shown
+U -> PG : Add to cart
+PG -> PR : addPlanToCart(items, testers)
+PR -> CAP : POST JSON {items:[{product_id, colour_code|custom_hex,\nfinish, litres}], testers} + X-CSRF-Token
+activate CAP
+CAP -> CAP : POST? verify_csrf() (403)\nthrottle('cart_plan', 60/10 min) (429)\nbody ≤ 64 KB (400)
+CAP -> CC : addPlan(cart_owner(), items, testers)
+activate CC
+CC -> CC : ≤ 20 items / ≤ 20 testers; paint active;\n0 < litres ≤ 5000; finish valid
+CC -> PP : tin_price(base, multiplier);\ntins_for(litres, tins)
+note right of PP : browser tin counts\nand prices are ignored
+CC -> DB : BEGIN; add() each line (validated);\nCOMMIT — or ROLLBACK on any bad line
+CC --> CAP : {success, added}
+deactivate CC
+CAP --> PR : JSON {ok, added, count, cart URL}  (or 422 + error)
+deactivate CAP
+PR --> PG : update cart badge, show "View cart"
+
+@enduml

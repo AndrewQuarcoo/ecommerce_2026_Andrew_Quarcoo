@@ -1,0 +1,154 @@
+@startuml sequence-webhook
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Paystack webhook (sequence)
+autonumber "<b>0."
+skinparam maxMessageSize 220
+participant "Paystack\n(or an attacker)" as PS
+participant "paystack_webhook.php" as WH
+participant "core/paystack.php" as PC
+participant "security.php\naudit()" as AU
+participant "OrderController" as OC
+participant "Order (model)" as OM
+database "MySQL" as DB
+participant "Paystack API" as API
+
+PS -> WH : POST JSON body\nheader x-paystack-signature
+activate WH
+alt method is not POST
+  WH --> PS : 405
+end
+WH -> PC : paystack_signature_valid(rawBody, signature)
+PC -> PC : hash_equals(hash_hmac('sha512', raw,\nPAYSTACK_SECRET_KEY), signature)
+alt signature missing or wrong
+  PC --> WH : false
+  WH -> WH : log_error('Webhook rejected')
+  WH -> AU : audit('webhook_rejected', 'bad signature')
+  AU -> DB : INSERT sv_audit_log
+  WH --> PS : **401** (no order is touched)
+else signature valid
+  PC --> WH : true
+  alt event != 'charge.success'
+    WH --> PS : 200 "ignored"
+  else charge.success
+    WH -> OC : getByReference(data.reference)
+    OC -> OM : getByReference(ref)
+    alt unknown reference (another app on the account)
+      WH --> PS : 200 "unknown reference"
+    else our order
+      WH -> OC : settle(order)
+      activate OC
+      note right of OC
+        The webhook body is not trusted for
+        the amount: settle() re-verifies.
+      end note
+      OC -> API : GET /transaction/verify/{reference}
+      API --> OC : status, amount, currency, channel
+      OC -> OM : markPaid() (row lock FOR UPDATE,\nsv_payments.reference UNIQUE)
+      OM -> DB : UPDATE sv_orders / INSERT sv_payments /\nempty cart if unchanged
+      OC --> WH : paid | unpaid | error
+      deactivate OC
+      alt error (Paystack unreachable, mismatch, save failed)
+        WH --> PS : **500** "retry" → Paystack retries later
+      else paid / unpaid
+        WH --> PS : 200 + status
+      end
+    end
+  end
+end
+deactivate WH
+
+@enduml

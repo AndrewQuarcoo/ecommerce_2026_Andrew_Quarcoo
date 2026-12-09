@@ -1,0 +1,141 @@
+@startuml userflow-staff
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Staff journey (activity diagram)
+start
+:Sign in (actions/login.php);
+note right
+  user_role = 1 (tools/make_admin.php); role re-read
+  from the DB on every request; 30 min idle time-out
+end note
+:Dashboard (views/admin/index.php)\nrevenue, litres, orders to fulfil,\n14-day sales, top colours,\nby customer type & payment channel;
+repeat
+  switch (Admin menu)
+  case (Orders)
+    :Order queue\n(admin/orders.php)\nfilter / search;
+    :Open order\n(admin/order.php)\nprint mixing sheet;
+    :Change status →\norder_status.php;
+  case (Colour\nmatches)
+    :Requests\n(admin/requests.php)\nphoto via\nrequest_photo.php;
+    :Set status + note →\nrequest_update.php;
+  case (Catalogue)
+    :Colours & collections\n(admin/colours.php) →\ncolour_save.php,\ncollection_save.php;
+    :Products & tin prices\n(products.php,\nproduct_edit.php) →\nproduct_save.php;
+    :Categories →\ncategory_save.php;
+    :Pricing & settings\n(admin/pricing.php) →\npricing_save.php;
+  case (Customers)
+    :admin/customers.php\nspend by customer\n(read only);
+  case (Security\nlog)
+    :admin/security.php\nlast 300 events,\nfailed sign-ins 24 h\n(read only);
+  endswitch
+repeat while (More to do?) is (yes)
+->no;
+:Sign out (POST actions/logout.php);
+stop
+legend right
+  <b>Notes</b>
+  • Order status: Paid → Being mixed → Ready → Delivered / collected,
+    or Cancelled; pending (unpaid) orders cannot be changed.
+  • Colour match: new → mixing → ready → closed.
+  • Catalogue screens can be used in any order.
+  • Pricing & settings: finish multipliers, new tin size, delivery fee,
+    free-delivery threshold, phone, WhatsApp, address, opening hours.
+  • Every write goes through actions/admin/_guard.php: require_admin(),
+    POST + CSRF token, audit('staff:<action>') → sv_audit_log,
+    then the result is flashed and the page redirects back.
+endlegend
+
+@enduml

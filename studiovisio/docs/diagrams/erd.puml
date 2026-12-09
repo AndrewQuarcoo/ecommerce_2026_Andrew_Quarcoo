@@ -1,0 +1,203 @@
+@startuml erd
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  FontStyle bold
+  AttributeFontSize 10
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontColor #333333
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+hide circle
+hide methods
+hide stereotypes
+
+title Studio Visio — ERD, all 16 sv_ tables (key columns; full columns in erd-catalogue / erd-orders-payments / erd-security)
+
+package "Customers & Design Studio" {
+entity "sv_customers" as sv_customers {
+  * customer_id : INT <<PK>>
+  --
+  * email <<UQ>>
+  * customer_type : ENUM
+  * user_role : 1 staff / 2 customer
+}
+entity "sv_colour_requests" as sv_colour_requests {
+  * request_id : INT <<PK>>
+  --
+  * customer_id <<FK>>
+  target_hex, photo
+  * status : new|mixing|ready|closed
+  staff_note
+}
+}
+package "Colour card" {
+entity "sv_collections" as sv_collections {
+  * collection_id : INT <<PK>>
+  --
+  * name <<UQ>>
+}
+entity "sv_colours" as sv_colours {
+  * colour_id : INT <<PK>>
+  --
+  * collection_id <<FK>>
+  * code <<UQ>>
+  * hex : CHAR(7)
+  * is_active
+}
+}
+package "Catalogue & pricing" {
+entity "sv_categories" as sv_categories {
+  * cat_id : INT <<PK>>
+  --
+  * name <<UQ>>
+}
+entity "sv_products" as sv_products {
+  * product_id : INT <<PK>>
+  --
+  * cat_id <<FK>>
+  * kind : paint|tester|item
+  * tintable
+  coverage, price
+  * is_active
+}
+entity "sv_product_sizes" as sv_product_sizes {
+  * product_id <<PK,FK>>
+  * size_id <<PK,FK>>
+  --
+  * price (base finish)
+}
+entity "sv_tin_sizes" as sv_tin_sizes {
+  * size_id : INT <<PK>>
+  --
+  * litres <<UQ>>
+  * label
+}
+entity "sv_finishes" as sv_finishes {
+  * finish_id : INT <<PK>>
+  --
+  * name <<UQ>>
+  * multiplier : DECIMAL(4,2)
+}
+}
+package "Cart" {
+entity "sv_cart" as sv_cart {
+  * cart_id : INT <<PK>>
+  --
+  * owner_key, line_key <<UQ>>
+  * product_id <<FK>>
+  colour_id <<FK>>
+  custom_hex
+  finish_id <<FK>>
+  size_id <<FK>>
+  * qty
+}
+}
+package "Orders & payments" {
+entity "sv_orders" as sv_orders {
+  * order_id : INT <<PK>>
+  --
+  * customer_id <<FK>>
+  * reference <<UQ>>
+  invoice_no <<UQ>>
+  * status : ENUM(6)
+  * fulfilment
+  * subtotal, delivery_fee, total
+  cart_hash
+  paid_at
+}
+entity "sv_order_items" as sv_order_items {
+  * item_id : INT <<PK>>
+  --
+  * order_id <<FK>>
+  product_id <<FK>>
+  * product_name, kind
+  colour_code, hex, finish,
+  size_label, litres
+  * unit_price, qty, line_total
+}
+entity "sv_payments" as sv_payments {
+  * payment_id : INT <<PK>>
+  --
+  * order_id <<FK>>
+  * customer_id <<FK>>
+  * reference <<UQ>>
+  * amount, currency
+  channel
+  * paid_at
+}
+}
+package "Settings & security" {
+entity "sv_settings" as sv_settings {
+  * name <<PK>>
+  --
+  * value
+}
+entity "sv_rate_limits" as sv_rate_limits {
+  * bucket <<PK>>
+  * key_hash <<PK>>
+  --
+  * hits, window_start
+}
+entity "sv_audit_log" as sv_audit_log {
+  * log_id : INT <<PK>>
+  --
+  customer_id (no FK)
+  * action, detail, ip
+  * created_at
+}
+}
+
+sv_collections ||--o{ sv_colours : "groups\n(RESTRICT)"
+sv_categories ||--o{ sv_products : "classifies\n(RESTRICT)"
+sv_products ||--o{ sv_product_sizes : "priced per tin\n(CASCADE)"
+sv_tin_sizes ||--o{ sv_product_sizes : "size of"
+sv_products ||--o{ sv_cart : "line of"
+sv_colours |o--o{ sv_cart : "colour\n(NULL = custom_hex / none)"
+sv_finishes |o--o{ sv_cart : "finish"
+sv_tin_sizes |o--o{ sv_cart : "tin size"
+sv_customers ||--o{ sv_orders : "places\n(RESTRICT)"
+sv_orders ||--|{ sv_order_items : "snapshot lines\n(CASCADE)"
+sv_products |o--o{ sv_order_items : "was\n(SET NULL)"
+sv_orders ||--o| sv_payments : "settled by\n(ref UNIQUE)"
+sv_customers ||--o{ sv_payments : "pays"
+sv_customers ||--o{ sv_colour_requests : "asks\n(CASCADE)"
+sv_customers |o..o{ sv_audit_log : "actor\n(logical, no FK)"
+sv_customers |o..o{ sv_cart : "owner_key = c:<id>\n(logical, no FK)"
+
+legend right
+  <b>Notation</b> (crow's foot)
+  ""||"" exactly one   ""|o"" zero or one
+  ""|{"" one or more   ""o{"" zero or more
+  solid line = FOREIGN KEY constraint
+  dashed line = logical link, no constraint
+  ● = NOT NULL (mandatory)
+  All tables InnoDB, utf8mb4; prefix sv_
+endlegend
+@enduml

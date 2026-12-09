@@ -1,0 +1,159 @@
+@startuml api-map
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title API map — every HTTP endpoint (actions/*.php, actions/admin/*.php) and the Paystack API
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #8A8A8A
+  FontSize 10
+}
+skinparam defaultFontSize 10
+skinparam ranksep 18
+
+card A [
+**Accounts & Design Studio** — actions/
+|= Endpoint |= Method |= Auth |= CSRF |= Request → Response |= Limits / notes |
+| login.php | POST | public | field | form → 302 redirect | login_ip 30/15 min; email+IP 5 fails/15 min; email 20 fails/h; audit |
+| register.php | POST | public | field | form → 302 (signed in) | register_ip 5/h; password rules |
+| logout.php | POST | any | field | form → 302 | session destroyed |
+| profile.php | POST | customer | field | form → 302 | validation errors refill form |
+| colour_request.php | POST | customer | field | multipart (photo ≤ 4 MB) → 302 | colour_request 10/day; GD re-encode |
+]
+card C [
+**Cart** — actions/
+|= Endpoint |= Method |= Auth |= CSRF |= Request → Response |= Limits / notes |
+| cart_add.php | POST | public (guest cart) | field | form → 302 (back / cart) | cart_add 120/10 min per IP |
+| cart_update.php | POST | public | field | form → 302 | qty 1–999; owner_key in WHERE |
+| cart_remove.php | POST | public | field | form → 302 | one line, or all=1 |
+| cart_add_plan.php | POST | public | X-CSRF-Token header | JSON → JSON {ok, added, count, cart} | cart_plan 60/10 min; body ≤ 64 KB; 405/403/429/400/422; server re-prices |
+]
+card P [
+**Checkout & payment** — actions/
+|= Endpoint |= Method |= Auth |= CSRF |= Request → Response |= Limits / notes |
+| checkout_start.php | POST | customer (401 JSON) | field (FormData) | form → JSON {reference, amount, email, currency, callback} or {paid} / {errors} | checkout 20/h; 405/401/403/429/503/422; writes pending order |
+| payment_callback.php?reference= | GET | customer (owner) | — (verified server-side) | → 302 to account/order.php | ref [A-Za-z0-9._-]{6,60}; pay_check 30/10 min |
+| order_check.php | POST | customer (owner) | field | form → 302 | pay_check 30/10 min |
+| paystack_webhook.php | POST | **HMAC-SHA512 signature** | — (signature) | raw JSON → 200 / 401 / 405 / 500 (retry) | only charge.success; re-verified via API |
+]
+card S [
+**Staff** — actions/admin/ (every action except request_photo.php starts with _guard.php: require_admin(), POST only, CSRF, audit('staff:<name>'))
+|= Endpoint |= Method |= Auth |= CSRF |= Request → Response |= Limits / notes |
+| order_status.php | POST | staff | field | form → 302 | non-pending orders only |
+| request_update.php | POST | staff | field | form → 302 | status + staff_note ≤ 500 |
+| colour_save.php | POST | staff | field | form → 302 | code, name, #hex, collection |
+| collection_save.php | POST | staff | field | form → 302 | add / rename / delete |
+| category_save.php | POST | staff | field | form → 302 | add / rename / delete |
+| product_save.php | POST | staff | field | multipart (image) → 302 | tin prices per size |
+| pricing_save.php | POST | staff | field | form → 302 | finishes 0.5–3, settings, new tin size |
+| request_photo.php?id= | GET | customer (owner) or staff | — | → image/jpeg or image/png (404 if not owner) | not via _guard.php |
+]
+card E [
+**External — Paystack API** (outbound from core/paystack.php, inbound webhook)
+|= Endpoint |= Method |= Auth |= CSRF |= Request → Response |= Limits / notes |
+| GET https://api.paystack.co/transaction/verify/{reference} | GET | Authorization: Bearer secret key | — | → JSON data.status, amount, currency, channel | paystack_verify() in core/paystack.php; TLS verified; 30 s timeout.\nThe **only** outbound Paystack call: there is no /transaction/initialize\n(the inline popup starts the charge with the public key). |
+| POST {app}/actions/paystack_webhook.php | POST | x-paystack-signature | — | Paystack → app | URL set in the Paystack dashboard |
+]
+A -[hidden]down- C
+C -[hidden]down- P
+P -[hidden]down- S
+S -[hidden]down- E
+legend bottom
+  Auth: public = anyone (guest cart keyed g:<token>); customer = require_login() (owner checked in the SQL WHERE); staff = require_admin() (role re-read from DB each request).
+  CSRF "field" = hidden csrf_token form field checked with hash_equals; JSON endpoints may send it as the X-CSRF-Token header (verify_csrf()).
+  Form actions answer with a 302 redirect and a flash message; JSON actions use json_out() with an HTTP status. Pages under views/ are GET only.
+endlegend
+
+@enduml

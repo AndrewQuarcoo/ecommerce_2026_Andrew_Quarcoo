@@ -1,0 +1,134 @@
+@startuml validation-flow
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Input validation — browser first, server always
+skinparam linetype ortho
+start
+:Visitor types into a form field;
+partition "Browser — js/validate.js (convenience only)" {
+  :cleanText(): NFC, strip zero-width,\nany Unicode space → " ", collapse, trim;
+  if (rule passes? (same FIELD_RULES as PHP)) then (no)
+    :Show the message under the field,\nfocus it, stop the submit\n(capture phase: runs before checkout.js);
+    stop
+  else (yes)
+    :Put the tidied value back in the field;
+  endif
+}
+:Request reaches the server\n(form POST or JSON);
+note right
+  Anything can arrive here directly:
+  curl, a modified page, a bot.
+  Nothing the browser checked is trusted.
+end note
+partition "Server — core/validate.php (the protection)" {
+  :input_str / input_int / input_decimal\nnon-strings, "5abc", "1e3", arrays → refused;
+  :clean_text(): refuse broken UTF-8 and control characters,\nthen the same cleaning as the browser;
+  if (check_field / validate_fields pass?) then (no)
+    :Refuse: form re-shown with messages\n(JSON 422 for checkout and the visualiser);
+    stop
+  else (yes)
+  endif
+  :Controller business rules\n(stock, ownership, prices, order state);
+  :Model: PDO prepared statement\n(cleaned values only);
+}
+:Output: every value escaped with e();
+stop
+legend right
+  tests/validation_cases.json — the same cases run against both:
+  tests/unit.php (PHP) and tests/validate.test.mjs (JavaScript).
+  tests/http_test.php sends hostile input straight to the server.
+endlegend
+@enduml

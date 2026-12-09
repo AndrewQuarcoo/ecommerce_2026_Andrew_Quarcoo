@@ -1,0 +1,132 @@
+@startuml layers
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+title Layered architecture (MVC without a framework)
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 45
+
+rectangle "Presentation" as P #F6F5F1 {
+  rectangle "PHP views\nindex.php, views/*.php,\nviews/account/*, views/admin/*\n(layout/ partials, e() escaping)" as V
+  rectangle "Browser JavaScript\njs/app.js, product.js, calculator.js,\ncheckout.js, pricing.js, admin.js,\njs/visualiser/ (page, engine, models, worker)" as JS
+}
+rectangle "Actions — HTTP endpoints\nactions/*.php (form → redirect, or JSON)\nactions/admin/*.php (staff, via _guard.php)\nactions/paystack_webhook.php (signed)" as A #F6F5F1
+rectangle "Controllers — rules & validation\nCustomerController, CatalogueController, CartController,\nOrderController, RequestController" as C #F6F5F1
+rectangle "Models — SQL only\nCustomer, Catalogue, Cart, Order, ColourRequest\n(classes/*.php)" as M #F6F5F1
+rectangle "Data access — Database base class (core/db_class.php)\nPDO, one shared connection, real prepared statements,\nERRMODE_EXCEPTION, EMULATE_PREPARES off" as DB #F6F5F1
+database "MySQL\n16 sv_ tables" as MY
+
+rectangle "Cross-cutting (core/)\n\nproxy.php — trust Worker headers\ncore.php — session, CSP & security\n  headers, CSRF, guards, helpers\nsecurity.php — throttle(), audit(),\n  guard_session(), reencode_image()\nvalidate.php — input_*(), clean_text(),\n  check_field(), validate_fields()\npricing.php — tins_for() etc.\npaystack.php — verify, signature" as X #EEF1F4
+
+cloud "Paystack API" as PS
+
+V -down-> C : reads (GET pages)
+JS -down-> A : fetch JSON\n(X-CSRF-Token)
+V -down-> A : HTML forms (POST + csrf_token)
+A -down-> C
+C -down-> M
+M -down-> DB
+DB -down-> MY
+C -right-> PS : paystack.php\n(server-to-server)
+X .left. A : every request\nrequires core.php
+X .left. C
+note bottom of X
+  Two pages bypass the model layer:
+  views/admin/security.php and core
+  helpers (setting(), throttle(), audit())
+  query through Database directly.
+end note
+
+@enduml

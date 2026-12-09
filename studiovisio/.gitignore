@@ -1,0 +1,24 @@
+.DS_Store
+
+# Credentials: copy the .example files and fill them in. This repository
+# is public; a Paystack secret key can charge and refund money.
+core/db_cred.php
+core/paystack_cred.php
+core/proxy_cred.php
+
+# Uploads (the bundled product illustrations are committed).
+images/products/p[0-9]*
+images/requests/*
+!images/requests/.htaccess
+
+error/*.log
+tests/output/
+
+# Live demo logins: never commit (public repository).
+DEMO.md
+
+# Generated report and agreement: the report lists the demo logins, and this
+# repository is public. Rebuild with: python3 docs/report/build_report.py
+docs/report/*.docx
+docs/report/*.pdf
+__pycache__/

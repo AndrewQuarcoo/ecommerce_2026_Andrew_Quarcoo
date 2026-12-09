@@ -1,0 +1,17 @@
+{
+  // paint.visiostudioworks.com: HTTPS front for the Studio Visio shop on the
+  // course server. See src/index.js. Deploy: npx wrangler deploy
+  // Secret (once): npx wrangler secret put PROXY_SECRET  (same value as core/proxy_cred.php)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "paint-visiostudioworks",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "paint.visiostudioworks.com", "custom_domain": true }
+  ],
+  "vars": {
+    "ORIGINS": "http://169-239-251-102.sslip.io:442,http://169.239.251.102.nip.io:442"
+  },
+  "observability": { "enabled": true }
+}

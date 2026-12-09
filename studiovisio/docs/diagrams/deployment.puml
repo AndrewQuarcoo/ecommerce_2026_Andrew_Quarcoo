@@ -1,0 +1,161 @@
+@startuml deployment
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+title Deployment diagram — production
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 55
+
+node "User device" as dev {
+  artifact "Web browser\n(HTML, JS modules, Web Worker,\nWebGPU / WASM)" as br
+}
+
+cloud "Cloudflare edge" as cf {
+  node "Custom domain\npaint.visiostudioworks.com\n(TLS terminated, HTTPS)" as cfd
+  node "Cloudflare Worker\n«paint-visiostudioworks»" as wk
+}
+
+node "Course server 169.239.251.102\nUbuntu 24.04 LTS" as srv {
+  node "Apache httpd :442 (HTTP)\nmod_userdir, .htaccess rules" as ap {
+    artifact "PHP 8.3\n~andrew.quarcoo/public_html/studiovisio/\n(served at /~andrew.quarcoo/studiovisio/)" as app
+  }
+  database "MySQL\nDB ecommerce_2026A_andrew_quarcoo\n(shared; Studio Visio tables prefixed sv_)" as db
+  folder "images/requests/ (private photos)\nerror/error.log (closed to web)" as fs
+}
+
+cloud "Paystack" as ps {
+  node "js.paystack.co\ninline script" as psjs
+  node "checkout.paystack.com\niframe (MoMo / card)" as psif
+  node "api.paystack.co\nREST API" as psapi
+}
+cloud "cdn.jsdelivr.net\n@huggingface/transformers@4.3.2" as jsd
+cloud "huggingface.co / *.hf.co\nSlimSAM, EdgeTAM, SegFormer weights" as hf
+cloud "fonts.googleapis.com\nfonts.gstatic.com" as gf
+
+br --> cfd : HTTPS 443
+cfd --> wk
+wk --> ap : HTTP :442 to /~andrew.quarcoo/studiovisio/\n+ X-SV-Proxy-Key (shared secret)\n+ X-SV-Client-IP, X-SV-Proto
+br ..> ap : direct (alternative)\nhttp://169.239.251.102:442/~andrew.quarcoo/studiovisio/
+app --> db : PDO / localhost
+app --> fs
+app --> psapi : HTTPS GET /transaction/verify/{ref}
+psapi --> ap : webhook POST charge.success\n…/actions/paystack_webhook.php\n(URL set in Paystack dashboard)
+br --> psjs
+br --> psif
+br --> jsd
+br --> hf
+br --> gf
+note left of br
+  CSP allows Paystack hosts only on the
+  checkout page (CSP_PAYSTACK) and jsDelivr /
+  Hugging Face only on the visualiser page
+  (CSP_VISUALISER). Wall photos never leave
+  the browser.
+end note
+
+note bottom of wk
+  core/proxy.php trusts the forwarded
+  client IP and HTTPS only when
+  X-SV-Proxy-Key matches SV_PROXY_SECRET
+  (core/proxy_cred.php, hash_equals).
+  Through the Worker app_url() uses the
+  domain root as the base path.
+end note
+note bottom of db
+  Installed by tools/install.php
+  (deploy: tools/deploy.sh over SSH :422)
+end note
+
+@enduml

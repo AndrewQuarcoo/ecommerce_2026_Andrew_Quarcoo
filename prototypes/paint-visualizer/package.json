@@ -1,0 +1,9 @@
+{
+  "name": "studio-visio-paint-visualiser",
+  "private": true,
+  "type": "module",
+  "description": "Studio Visio paint visualiser: in-browser wall segmentation and photo-realistic repainting.",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.mjs"
+  }
+}

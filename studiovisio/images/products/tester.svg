@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 260">
+<ellipse cx="120" cy="240" rx="58" ry="9" fill="#2b1d16" opacity=".12"/>
+<rect x="68" y="56" width="104" height="30" rx="6" fill="#2b1d16"/>
+<path d="M62 92h116v136c0 8-26 14-58 14s-58-6-58-14z" fill="#f6efe4" stroke="#e4d8c6" stroke-width="2"/>
+<rect x="62" y="120" width="116" height="74" fill="#b5532f"/>
+<text x="120" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#fffaf2">STUDIO VISIO</text>
+<text x="120" y="174" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#fffaf2" letter-spacing="1">TESTER 250 ml</text>
+<circle cx="120" cy="38" r="14" fill="#d9a033"/><circle cx="96" cy="44" r="9" fill="#8fb8c9"/><circle cx="146" cy="44" r="9" fill="#5f7a4a"/>
+</svg>

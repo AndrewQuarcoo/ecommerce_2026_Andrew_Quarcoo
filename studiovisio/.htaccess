@@ -1,0 +1,14 @@
+# Studio Visio: Apache settings for the app folder.
+
+Options -Indexes
+DirectoryIndex index.php
+
+# Never serve dotfiles, SQL dumps, markdown notes or the example configs.
+<FilesMatch "(^\.|\.(sql|md|log|example\.php)$)">
+    Require all denied
+</FilesMatch>
+
+# The visualiser's AI models (JavaScript modules + WebAssembly) need these
+# types; most hosts already send them.
+AddType application/javascript .js .mjs
+AddType application/wasm .wasm
