@@ -1,0 +1,3 @@
+# Customers' colour-match photos are private: staff see them
+# through actions/admin/request_photo.php, never directly.
+Require all denied

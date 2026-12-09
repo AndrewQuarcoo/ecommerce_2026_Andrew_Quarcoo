@@ -1,0 +1,141 @@
+@startuml flowchart-pricing
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Paint quantity and price algorithm (core/pricing.php, CartController::addPlan, OrderController::quote)
+start
+partition "Browser: calculator.js / page.js (shown live)" {
+  :For each wall or room:\nwidth w, height h, doors, windows, coats\n(room mode: perimeter 2(l + w) × h, + ceiling l × w);
+  :area = max(0, w × h − doors × 1.9 m² − windows × 1.5 m²)\n(wall_area / wallArea);
+  :litres = area × coats ÷ coverage\n(coverage m²/L from sv_products, e.g. 12);
+  :Group walls sharing paint + colour + finish;\nsum their litres;
+  :POST {product_id, colour, finish, litres}\nto actions/cart_add_plan.php;
+}
+partition "Server: CartController::addPlan()" {
+  if (product active paint,\n0 < litres ≤ 5000,\nfinish valid?) then (no)
+    :422 error, nothing added;
+    stop
+  else (yes)
+  endif
+  :multiplier = sv_finishes.multiplier\n(Matt 1.00, Silk 1.15, Gloss 1.30;\n1.0 if not tintable);
+  :tins = sv_product_sizes for the product\n(1 L, 4 L, 20 L …),\nprice = round(base × multiplier, 2) (tin_price);
+}
+partition "tins_for(litres, tins) — unbounded knapsack" {
+  :need = ceil(litres); keep tins with litres ≥ 1 and price > 0;
+  if (need ≤ 0 or no tins?) then (yes)
+    :return no tins, cost 0;
+    stop
+  else (no)
+  endif
+  :limit = need + 20  (allow up to 20 L overshoot);\nbest[0] = {cost 0, no tins};
+  :for v = 1 … limit:\n  for each tin t (size l, price p):\n    if best[v − l] exists and best[v − l].cost + p < best[v].cost\n      best[v] = best[v − l] + one tin t;
+  :pick the cheapest best[v] for need ≤ v ≤ limit;
+  :return {tins: size_id → qty, cost, litres = v};
+}
+:Each tin size with qty > 0 → CartController::add()\n(line_key p|c|h|f|s; qty merged, max 999);
+partition "At checkout: OrderController::quote()" {
+  :subtotal = Σ unit_price × qty\n(unit_price re-read from DB on every cart read);
+  if (fulfilment = pickup?) then (yes)
+    :delivery fee = 0;
+  elseif (free_delivery_over > 0 and\nsubtotal ≥ free_delivery_over?) then (yes)
+    :delivery fee = 0;
+  else (no)
+    :delivery fee = setting delivery_fee\n(default seed GH₵ 40; free over GH₵ 1,500);
+  endif
+  :total = subtotal + delivery fee;
+}
+stop
+
+@enduml

@@ -1,0 +1,168 @@
+@startuml components
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+title Component diagram — Studio Visio and external services
+left to right direction
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 70
+
+package "Browser (customer / staff)" as B {
+  component "Shop & account pages\n(HTML + app.js, product.js)" as Pages
+  component "Paint calculator\n(calculator.js + pricing.js)" as CALC
+  component "Paint visualiser\n(page.js, engine.js, models.js)" as VIS
+  component "AI model worker\n(model-worker.js)" as WK
+  component "Checkout\n(checkout.js)" as CO
+}
+
+package "Studio Visio PHP app  (Apache + PHP 8.3)" as APP {
+  component "Views\n(index.php, views/**)" as Views
+  component "Form actions\n(login, register, logout, profile,\ncart_add/update/remove, colour_request,\norder_check)" as ActC
+  component "JSON actions\n(cart_add_plan,\ncheckout_start)" as ActJ
+  component "payment_callback.php" as ActP
+  component "paystack_webhook.php" as WH
+  component "Admin actions\n(actions/admin/* via _guard.php)" as ActA
+  component "Controllers\n(Customer, Catalogue, Cart,\nOrder, Request)" as Ctl
+  component "Models\n(classes/*.php)" as Mdl
+  component "core/: core, proxy, security, validate\n(session, CSP, CSRF, throttle, audit,\ninput cleaning and validation)" as Core
+  component "core/pricing.php\n(tins_for)" as PR
+  component "core/paystack.php\n(verify, signature)" as PSC
+}
+database "MySQL\n(16 sv_ tables)" as DB
+
+package "Paystack" as PSP {
+  component "Inline JS\njs.paystack.co" as PSJS
+  component "Checkout iframe\ncheckout.paystack.com" as PSIF
+  component "REST API\napi.paystack.co" as PSAPI
+}
+package "Other external services" as EXT {
+  component "jsDelivr CDN\n@huggingface/transformers 4.3.2" as JSD
+  component "Hugging Face Hub\n(model weights)" as HF
+  component "Google Fonts" as GF
+  component "WhatsApp\n(wa.me links)" as WA
+}
+
+Pages --> Views : GET pages
+Pages --> ActC : POST forms\n(csrf_token)
+CALC --> ActJ : POST JSON plan\n(X-CSRF-Token)
+VIS --> ActJ : POST JSON plan
+CO --> ActJ : POST checkout form
+VIS --> WK : postMessage
+CO --> ActP : GET ?reference=
+CO --> PSJS : PaystackPop.setup()
+PSJS --> PSIF : openIframe()
+WK --> JSD : import()
+WK --> HF : from_pretrained()
+Pages ..> GF
+Pages ..> WA
+JSD -[hidden]- GF
+HF -[hidden]- WA
+JSD -[hidden]- HF
+
+Views --> Ctl
+ActC --> Ctl
+ActJ --> Ctl
+ActP --> Ctl
+WH --> Ctl
+ActA --> Ctl
+Ctl --> Mdl
+Ctl --> PR
+Ctl --> PSC
+Mdl --> DB : PDO
+Core --> DB : rate limits,\naudit, settings
+PSC --> PSAPI : GET /transaction/verify/{ref}\n(Bearer secret, TLS verified)
+WH <-- PSAPI : POST charge.success\n(x-paystack-signature)
+
+@enduml

@@ -1,0 +1,171 @@
+@startuml erd-orders-payments
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  FontStyle bold
+  AttributeFontSize 10
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontColor #333333
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+hide circle
+hide methods
+hide stereotypes
+
+title ERD (2/3) — customers, cart, orders and payments
+
+entity "sv_customers" as sv_customers {
+  * customer_id : INT <<PK>>
+  --
+  * full_name : VARCHAR(100)
+  * email : VARCHAR(100) <<UQ>>
+  * password_hash : VARCHAR(255)
+  * phone : VARCHAR(20)
+  * city : VARCHAR(60)
+  address : VARCHAR(255)
+  * customer_type : ENUM(homeowner, designer,\n    contractor, business)
+  company : VARCHAR(100)
+  * user_role : TINYINT  (1 = staff, 2 = customer)
+  * created_at : TIMESTAMP
+}
+entity "sv_cart" as sv_cart {
+  * cart_id : INT <<PK>>
+  --
+  * owner_key : VARCHAR(40)  ("c:<id>" | "g:<token>")
+  * line_key : VARCHAR(80)
+  * product_id : INT <<FK>>
+  colour_id : INT <<FK>>
+  custom_hex : CHAR(7)
+  finish_id : INT <<FK>>
+  size_id : INT <<FK>>
+  * qty : INT
+  * added_at : TIMESTAMP
+  ..
+  UNIQUE uq_line (owner_key, line_key)
+}
+entity "sv_orders" as sv_orders {
+  * order_id : INT <<PK>>
+  --
+  * customer_id : INT <<FK>>
+  invoice_no : VARCHAR(20) <<UQ>>
+  * reference : VARCHAR(60) <<UQ>>
+  * status : ENUM(pending, paid, processing,\n    ready, delivered, cancelled)
+  * fulfilment : ENUM(delivery, pickup)
+  * contact_phone : VARCHAR(20)
+  delivery_address : VARCHAR(255)
+  city : VARCHAR(60)
+  notes : VARCHAR(500)
+  * subtotal : DECIMAL(10,2)
+  * delivery_fee : DECIMAL(10,2)
+  * total : DECIMAL(10,2)
+  cart_hash : CHAR(40)
+  * created_at : TIMESTAMP
+  paid_at : DATETIME
+}
+entity "sv_order_items" as sv_order_items {
+  * item_id : INT <<PK>>
+  --
+  * order_id : INT <<FK>>
+  product_id : INT <<FK>>  (SET NULL)
+  * product_name : VARCHAR(100)
+  * kind : VARCHAR(10)
+  colour_code : VARCHAR(12)
+  colour_name : VARCHAR(60)
+  hex : CHAR(7)
+  finish : VARCHAR(30)
+  size_label : VARCHAR(20)
+  litres : DECIMAL(7,2)
+  * unit_price : DECIMAL(10,2)
+  * qty : INT
+  * line_total : DECIMAL(10,2)
+}
+entity "sv_payments" as sv_payments {
+  * payment_id : INT <<PK>>
+  --
+  * order_id : INT <<FK>>
+  * customer_id : INT <<FK>>
+  * amount : DECIMAL(10,2)
+  * currency : VARCHAR(3)  (GHS)
+  * reference : VARCHAR(60) <<UQ>>
+  channel : VARCHAR(30)  (card, mobile_money)
+  * paid_at : DATETIME
+}
+entity "sv_products" as sv_products #F0EFEA {
+  * product_id <<PK>>
+  ..
+  (see full ERD)
+}
+entity "sv_colours" as sv_colours #F0EFEA {
+  * colour_id <<PK>>
+  ..
+  (see full ERD)
+}
+entity "sv_finishes" as sv_finishes #F0EFEA {
+  * finish_id <<PK>>
+  ..
+  (see full ERD)
+}
+entity "sv_tin_sizes" as sv_tin_sizes #F0EFEA {
+  * size_id <<PK>>
+  ..
+  (see full ERD)
+}
+
+sv_products ||--o{ sv_cart : "line of"
+sv_colours |o--o{ sv_cart : "colour\n(NULL = custom_hex / none)"
+sv_finishes |o--o{ sv_cart : "finish"
+sv_tin_sizes |o--o{ sv_cart : "tin size"
+sv_customers ||--o{ sv_orders : "places\n(RESTRICT)"
+sv_orders ||--|{ sv_order_items : "snapshot lines\n(CASCADE)"
+sv_products |o--o{ sv_order_items : "was\n(SET NULL)"
+sv_orders ||--o| sv_payments : "settled by\n(ref UNIQUE)"
+sv_customers ||--o{ sv_payments : "pays"
+sv_customers |o..o{ sv_cart : "owner_key = c:<id>\n(logical, no FK)"
+note right of sv_order_items
+  Copied, not referenced:
+  a receipt keeps the name, colour
+  and price paid after a product
+  is renamed or repriced.
+end note
+note right of sv_payments
+  reference UNIQUE: the browser callback
+  and the webhook cannot record one
+  payment twice (Order::markPaid).
+end note
+
+legend right
+  <b>Notation</b> (crow's foot)
+  ""||"" exactly one   ""|o"" zero or one
+  ""|{"" one or more   ""o{"" zero or more
+  solid line = FOREIGN KEY constraint
+  dashed line = logical link, no constraint
+  ● = NOT NULL (mandatory)
+  All tables InnoDB, utf8mb4; prefix sv_
+endlegend
+@enduml

@@ -1,0 +1,156 @@
+@startuml userflow-customer
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Customer journey (activity diagram)
+start
+:Arrive at home page (index.php);
+switch (Choose a starting point)
+case (colours)
+  :Browse colour card\n(views/colours.php → colour.php);
+case (shop)
+  :Browse / search shop\n(views/shop.php → product.php);
+case (visualiser)
+  :Try colours on a wall photo\n(views/visualiser.php);
+  note right
+    Photo stays in the browser;
+    AI outlines walls (worker)
+  end note
+case (calculator)
+  :Size rooms in the\npaint calculator (views/calculator.php);
+endswitch
+if (How is it added?) then (product / colour page)
+  :POST actions/cart_add.php\n(colour, finish, tin size, qty);
+else (visualiser / calculator plan)
+  :POST actions/cart_add_plan.php (JSON)\nserver re-prices litres → tins;
+endif
+:Review cart (views/cart.php)\nupdate qty / remove lines;
+note right: Guest cart is keyed g:<token>
+:Press **Checkout** (views/checkout.php);
+if (Signed in?) then (no)
+  :require_login() → views/login.php;
+  if (Has an account?) then (yes)
+    :POST actions/login.php;
+  else (no)
+    :POST actions/register.php;
+  endif
+  :startSession(): new session id,\nguest cart merged into c:<id>;
+  :Back to checkout\n(redirect_after_login);
+else (yes)
+endif
+:checkout.php re-checks recent unpaid\norders with Paystack (settleRecent);
+if (An earlier payment found?) then (yes)
+  :Redirect to the paid order;
+else (no)
+  :Choose delivery or pickup,\nphone, address, notes;
+  :Press **Pay** → checkout_start.php\nwrites pending order + reference;
+  :Paystack popup:\nMobile Money or card;
+  if (Payment completed in popup?) then (yes)
+    :Browser goes to\nactions/payment_callback.php;
+    :Server verifies with Paystack\n→ order marked **paid**;
+  else (popup closed / MoMo approved late)
+    :Order stays **pending**;
+    :Press Pay again, reopen checkout,\nor **Check payment** on the order\n(webhook may already have settled it);
+  endif
+endif
+:Order page (views/account/order.php):\nreceipt with invoice no. once paid,\n"Check payment" while pending;
+repeat
+  :Track progress: Paid → Being mixed →\nReady / Out for delivery → Delivered;
+  :Optional: ask about the order on WhatsApp\n(wa.me link with the invoice no.);
+repeat while (Order delivered / collected?) is (no)
+->yes;
+stop
+
+@enduml

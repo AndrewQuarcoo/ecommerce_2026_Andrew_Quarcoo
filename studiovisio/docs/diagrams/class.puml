@@ -1,0 +1,324 @@
+@startuml class
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+title Class diagram — models, controllers and core helpers
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 55
+hide circle
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+
+package "controllers/  (rules and validation)" {
+  class CustomerController {
+    - customers : Customer
+    + register(d) : {success, errors, customer}
+    + login(email, password)
+    + startSession(customer)
+    + updateProfile(id, d)
+    + getById(id) / listWithSpend(type)
+    - validateProfile(d)
+    - {static} isCommon(password, email)
+  }
+  class CatalogueController {
+    - cat : Catalogue
+    + __call(name, args) : whitelisted reads
+    + colourCard(collectionId, search)
+    + pricingData() : JSON for browser pricing
+    + saveColour() / saveCollection()
+    + deleteCollection()
+    + saveCategory() / deleteCategory()
+    + saveProduct(id, d, sizePrices, imageFile)
+    + savePricing(finishes, settings, newLitres)
+  }
+  class CartController {
+    - cart : Cart
+    - cat : Catalogue
+    + lines(owner) / count(owner) / hash(owner)
+    + summary(owner) : {lines, subtotal, blocked}
+    + add(owner, product, colourCode,
+          hex, finish, size, qty)
+    + addPlan(owner, items, testers)
+    + setQty() / remove() / clear()
+  }
+  class OrderController {
+    - orders : Order
+    + quote(owner, fulfilment)
+    + startCheckout(customerId, d)
+    + settle(order) : {status, message}
+    + settleRecent(customerId) : int[]
+    + getForCustomer()
+    + getByReferenceForCustomer()
+    + getByReference() / getById() / items()
+    + byCustomer() / listAll()
+    + setStatus(orderId, status)
+    + countToFulfil() / dashboard()
+  }
+  class RequestController {
+    - req : ColourRequest
+    + STATUSES : new|mixing|ready|closed
+    + create(customerId, hex,
+             description, photoFile)
+    + byCustomer() / listAll()
+    + getById() / getForCustomer()
+    + update(id, status, note)
+    + countOpen()
+  }
+}
+
+package "classes/  (models — SQL only)" {
+  class Customer {
+    + create(d) : int
+    + getByEmail(email)
+    + getById(id)
+    + updateProfile(id, d)
+    + rehash(id, password)
+    + listWithSpend(type)
+  }
+  class Catalogue {
+    + collections() / saveCollection()
+    + deleteCollection()
+    + colours(collectionId, search, activeOnly)
+    + getColourByCode() / getColour() / saveColour()
+    + nearestColours(hex, exceptId, limit)
+    + categories() / saveCategory() / deleteCategory()
+    + products() / shopProducts(cat, q, use, kind, sort)
+    + getProduct() / saveProduct() / setProductImage()
+    + productSizes() / setProductSizes()
+    + paintsWithSizes() / testerProduct()
+    + finishes() / getFinish() / getFinishByName()
+    + updateFinish() / tinSizes() / addTinSize()
+    + settings() / saveSetting(name, value)
+  }
+  class Cart {
+    + lines(owner) : priced rows
+    + count(owner) : int
+    + add(owner, lineKey, productId, colourId,
+          customHex, finishId, sizeId, qty)
+    + setQty(owner, cartId, qty)
+    + remove(owner, cartId) / clear(owner)
+    + merge(fromOwner, toOwner)
+    + hash(owner) : sha1
+  }
+  class Order {
+    + createPending(customerId, o, lines)
+    + getById(id) / getForCustomer(id, cid)
+    + getByReference(ref)
+    + getByReferenceForCustomer(ref, cid)
+    + items(orderId)
+    + markPaid(orderId, amount, channel) : bool
+    + setStatus(orderId, status)
+    + byCustomer(cid, paid) / recentPending(cid)
+    + listAll(status, search) / countToFulfil()
+    + totals() / dailyRevenue() / topColours()
+    + byCustomerType() / byChannel()
+  }
+  class ColourRequest {
+    + create(cid, hex, description, photo)
+    + byCustomer(customerId)
+    + getById(id) / getForCustomer(id, cid)
+    + listAll(status)
+    + update(id, status, note)
+    + countOpen()
+  }
+}
+
+package "core/db_class.php" {
+  class Database {
+    - {static} shared : PDO
+    # conn : PDO
+    + __construct()
+    + fetchAll(sql, params) : array
+    + fetchOne(sql, params) : array|false
+    + execute(sql, params) : int
+    + lastInsertId() : int
+    + getConnection() : PDO
+  }
+}
+
+package "core/ helper modules (procedural functions)" {
+  class "core.php" as corephp <<functions>> {
+    + e() / redirect() / flash() / json_out()
+    + csrf_token() / csrf_field() / verify_csrf()
+    + require_post_csrf(back)
+    + is_logged_in() / is_admin()
+    + require_login() / require_admin()
+    + cart_owner() : "c:<id>" | "g:<token>"
+    + app_url(path) / setting(name)
+    + whatsapp_url(text) / money() / clean_hex()
+    + validate_uploaded_image()
+    + store_uploaded_image()
+  }
+  class "security.php" as secphp <<functions>> {
+    + client_ip()
+    + throttle(bucket, key, max, window)
+    + throttle_hit() / throttle_count()
+    + throttle_clear()
+    + audit(action, detail)
+    + guard_session()
+    + reencode_image(tmp, mime, dir, prefix)
+  }
+  class "proxy.php" as proxyphp <<functions>> {
+    + via_trusted_proxy() : bool
+    + apply_trusted_proxy()
+    + proxy_base_path() : ?string
+  }
+  class "validate.php" as valphp <<functions>> {
+    + input_str(src, key) : ?string
+    + input_int(src, key, min, max) : ?int
+    + input_decimal(v, min, max) : ?float
+    + query_str(key) / query_int(key)
+    + clean_text(v, multiline) : ?string
+    + check_field(rule, value, required)
+    + validate_fields(&d, spec) : errors
+    FIELD_RULES (mirrored in js/validate.js)
+  }
+  class "pricing.php" as pricephp <<functions>> {
+    + DOOR_M2 = 1.9, WINDOW_M2 = 1.5
+    + wall_area(w, h, doors, windows)
+    + litres_for(area, coats, coverage)
+    + tins_for(litres, tins)
+    + tin_price(base, multiplier)
+    + delivery_fee_for(fulfilment,
+        subtotal, fee, freeOver)
+  }
+  class "paystack.php" as paysphp <<functions>> {
+    + paystack_configured() : bool
+    + paystack_get(path)
+    + paystack_verify(reference)
+    + paystack_signature_valid(raw, sig)
+  }
+}
+
+CustomerController *-- Customer
+CustomerController ..> Cart : merge guest cart
+CatalogueController *-- Catalogue
+CartController *-- Cart
+CartController *-- Catalogue
+OrderController *-- Order
+OrderController .left.> CartController : quote(), hash()
+RequestController *-- ColourRequest
+
+Customer --|> Database
+Catalogue --|> Database
+Cart --|> Database
+Order --|> Database
+ColourRequest --|> Database
+
+Database -[hidden]down- secphp
+corephp -[hidden]right- secphp
+secphp -[hidden]right- proxyphp
+proxyphp -[hidden]right- pricephp
+pricephp -[hidden]right- paysphp
+
+note right of Database
+  Every model extends Database: one PDO
+  connection per request, real prepared
+  statements (EMULATE_PREPARES off).
+end note
+
+legend bottom
+  <b>How controllers use the helper modules</b>
+  OrderController → paystack_verify(), delivery_fee_for(), audit(), setting()
+  CartController → tins_for(), tin_price(), clean_hex()
+  CatalogueController → DOOR_M2 / WINDOW_M2, validate_ / store_uploaded_image()
+  RequestController → validate_uploaded_image(), store_uploaded_image()
+  CustomerController → cart_owner(), validate_fields(), check_field()      security.php → Database (sv_rate_limits, sv_audit_log)
+  Every controller and action reads input through validate.php (input_*, check_field, validate_fields).
+  core.php requires proxy.php (first), db_class.php, security.php and validate.php on every request.
+endlegend
+
+@enduml

@@ -1,0 +1,8 @@
+# The visualiser page is cross-origin isolated (see core/core.php,
+# CSP_VISUALISER); its AI worker script must carry the same policy or the
+# browser refuses to start the worker.
+<IfModule mod_headers.c>
+    Header set Cross-Origin-Opener-Policy "same-origin"
+    Header set Cross-Origin-Embedder-Policy "credentialless"
+    Header set Cross-Origin-Resource-Policy "same-origin"
+</IfModule>

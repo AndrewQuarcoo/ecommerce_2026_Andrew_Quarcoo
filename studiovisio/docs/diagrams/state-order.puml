@@ -1,0 +1,140 @@
+@startuml state-order
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+
+title Order status (sv_orders.status) — state machine
+skinparam linetype polyline
+hide empty description
+state "pending\n(Awaiting payment)" as pending
+state "paid" as paid
+state "processing\n(Being mixed)" as processing
+state "ready\n(Ready to collect /\nOut for delivery)" as ready
+state "delivered\n(Delivered / collected)" as delivered
+state "cancelled" as cancelled
+
+[*] --> pending : Pay pressed:\ncheckout_start.php →\nOrder::createPending()
+pending --> paid : OrderController::settle() → Order::markPaid()\nafter Paystack verify (success, GHS, amount ≥ total)\n[callback | webhook | order_check | checkout re-check]\nsets invoice_no, paid_at; inserts sv_payments
+pending --> pending : verify says unpaid / ongoing\n(stays pending; may be re-checked\nfor 2 days by settleRecent)
+paid --> processing : staff: order_status.php
+paid --> ready : staff
+paid --> delivered : staff
+processing --> ready : staff
+processing --> delivered : staff
+ready --> processing : staff: remix\n(colour did not match)
+ready --> delivered : staff
+paid --> cancelled : staff
+processing --> cancelled : staff
+ready --> cancelled : staff
+delivered --> [*]
+cancelled --> [*]
+
+note right of cancelled
+  <b>Enforced</b> by ORDER_TRANSITIONS (core.php)
+  in OrderController::setStatus(); the staff
+  order page offers only the allowed next steps.
+  Delivered and cancelled are final.
+  Staff can never set or leave "pending":
+  only a verified payment moves an order on.
+  Unpaid pending orders are simply left;
+  settleRecent() stops re-checking them
+  after 2 days.
+end note
+note left of paid
+  Order::markPaid() locks the row
+  (SELECT … FOR UPDATE); a non-pending
+  order is left unchanged (idempotent).
+end note
+
+@enduml

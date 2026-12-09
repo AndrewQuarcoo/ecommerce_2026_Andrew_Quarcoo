@@ -1,0 +1,171 @@
+@startuml usecase
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 6
+skinparam ArrowColor #4A4A4A
+skinparam ArrowFontSize 9
+skinparam ArrowFontColor #444444
+skinparam TitleFontSize 14
+skinparam class {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  HeaderBackgroundColor #E4E2DC
+  AttributeFontSize 10
+  StereotypeFontSize 9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FAFAF8
+  BorderColor #6B6B6B
+}
+skinparam component {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StereotypeFontSize 9
+}
+skinparam node {
+  BackgroundColor #F4F3EF
+  BorderColor #5E5E5E
+}
+skinparam database {
+  BackgroundColor #E9EEF2
+  BorderColor #5E5E5E
+}
+skinparam cloud {
+  BackgroundColor #EEF1F4
+  BorderColor #6B6B6B
+}
+skinparam actor {
+  BackgroundColor #FAFAF8
+  BorderColor #4A4A4A
+}
+skinparam usecase {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+}
+skinparam activity {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  DiamondBackgroundColor #EFEDE6
+  DiamondBorderColor #5E5E5E
+}
+skinparam state {
+  BackgroundColor #FAFAF8
+  BorderColor #5E5E5E
+  StartColor #333333
+  EndColor #333333
+}
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #FAFAF8
+  ParticipantBorderColor #5E5E5E
+  ActorBackgroundColor #FAFAF8
+  ActorBorderColor #4A4A4A
+  BoxBackgroundColor #F6F5F1
+  BoxBorderColor #AAAAAA
+  GroupBackgroundColor #EFEDE6
+  GroupBorderColor #8A8A8A
+  DividerBackgroundColor #EFEDE6
+}
+skinparam note {
+  BackgroundColor #F3F1EA
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam legend {
+  BackgroundColor #FAFAF8
+  BorderColor #9A9A9A
+  FontSize 9
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #9A9A9A
+}
+skinparam swimlane {
+  BorderColor #9A9A9A
+  TitleFontStyle bold
+}
+
+title Use-case diagram
+left to right direction
+skinparam packageStyle rectangle
+skinparam nodesep 12
+skinparam ranksep 40
+
+actor Guest
+actor Customer
+actor "Staff (admin)" as Staff
+actor "Paystack\n(external system)" as PS
+Customer -|> Guest
+Staff -|> Customer
+
+rectangle "Studio Visio" {
+  usecase "Browse colour card\n& collections" as UC1
+  usecase "Browse / search shop" as UC2
+  usecase "View product / colour" as UC3
+  usecase "Repaint wall photo\n(AI visualiser)" as UC4
+  usecase "Calculate paint\n(litres → tins)" as UC5
+  usecase "Manage cart\n(add / update / remove)" as UC6
+  usecase "Add painted plan\nto cart (server repriced)" as UC7
+  usecase "Register" as UC8
+  usecase "Sign in\n(guest cart merged)" as UC9
+  usecase "Contact studio\non WhatsApp" as UC10
+  usecase "Checkout\n(delivery / pickup)" as UC11
+  usecase "Pay with MoMo or card" as UC12
+  usecase "Check payment again" as UC13
+  usecase "View orders, receipt\n& progress" as UC14
+  usecase "Request colour match\n(optional photo)" as UC15
+  usecase "Edit profile / sign out" as UC16
+  usecase "View dashboard\n(sales, colours, types, channels)" as UA1
+  usecase "Manage order queue,\nstatus & mixing sheet" as UA2
+  usecase "Handle colour-match\nrequests" as UA3
+  usecase "Manage colours\n& collections" as UA4
+  usecase "Manage products,\ncategories & tin prices" as UA5
+  usecase "Set finishes, tin sizes,\ndelivery & contact settings" as UA6
+  usecase "View customers" as UA7
+  usecase "Read security log" as UA8
+  usecase "Confirm payment\n(signed webhook)" as UP1
+  usecase "Verify transaction\n(server-to-server)" as UP2
+}
+
+Guest --> UC1
+Guest --> UC2
+Guest --> UC3
+Guest --> UC4
+Guest --> UC5
+Guest --> UC6
+Guest --> UC8
+Guest --> UC9
+Guest --> UC10
+UC7 .> UC6 : <<extend>>
+UC4 ..> UC7 : <<include>>
+UC5 ..> UC7 : <<include>>
+Customer --> UC11
+Customer --> UC13
+Customer --> UC14
+Customer --> UC15
+Customer --> UC16
+UC11 ..> UC12 : <<include>>
+Staff --> UA1
+Staff --> UA2
+Staff --> UA3
+Staff --> UA4
+Staff --> UA5
+Staff --> UA6
+Staff --> UA7
+Staff --> UA8
+UC12 -- PS
+UC12 ..> UP2 : <<include>>
+UC13 ..> UP2 : <<include>>
+PS --> UP1
+UP1 ..> UP2 : <<include>>
+UP2 -- PS
+
+@enduml
